@@ -13,7 +13,7 @@ const DEFAULT_USER_RPM_LIMIT = 10
 const DEFAULT_USER_TPM_LIMIT = 100_000
 const DEFAULT_ANONYMOUS_MAX_BUDGET_USD = 0.1
 const DEFAULT_ANONYMOUS_BUDGET_DURATION = '30d'
-const DEFAULT_ANONYMOUS_RPM_LIMIT = 3
+const DEFAULT_ANONYMOUS_RPM_LIMIT = 6
 const DEFAULT_ANONYMOUS_TPM_LIMIT = 20_000
 const PROVISIONED_TTL_MS = 10 * 60_000
 // Do not use LiteLLM's key_type: 'llm_api' shortcut here: that handler
@@ -142,11 +142,14 @@ const toPositiveNumber = (raw: string | undefined, fallback: number): number => 
 // returns none for a user without a database record. We never create those.
 const ALL_MODELS = 'all-proxy-models'
 
-const configuredModels = (env: Bindings): string[] => {
-  const models = (env.LITELLM_USER_MODELS ?? '')
+const splitList = (raw: string | undefined): string[] =>
+  (raw ?? '')
     .split(',')
-    .map((model) => model.trim())
+    .map((entry) => entry.trim())
     .filter(Boolean)
+
+const userModels = (env: Bindings): string[] => {
+  const models = splitList(env.LITELLM_USER_MODELS)
   return models.length > 0 ? models : [ALL_MODELS]
 }
 
@@ -160,7 +163,10 @@ const arraysEqual = (a: readonly string[], b: readonly string[]): boolean =>
 // identical, so it lives in one resolveLiteLLMKey (below) parameterized by tier.
 type KeyTier = 'user' | 'anonymous'
 
-type KeyLimits = Pick<ExpectedKeyConfig, 'maxBudget' | 'budgetDuration' | 'rpmLimit' | 'tpmLimit'>
+type KeyLimits = Pick<
+  ExpectedKeyConfig,
+  'maxBudget' | 'budgetDuration' | 'rpmLimit' | 'tpmLimit' | 'models'
+>
 
 const anonymousLimits = (env: Bindings): KeyLimits => ({
   maxBudget: toPositiveNumber(
@@ -170,35 +176,35 @@ const anonymousLimits = (env: Bindings): KeyLimits => ({
   budgetDuration:
     env.LITELLM_ANONYMOUS_BUDGET_DURATION?.trim() || DEFAULT_ANONYMOUS_BUDGET_DURATION,
   rpmLimit: toPositiveNumber(env.LITELLM_ANONYMOUS_RPM_LIMIT, DEFAULT_ANONYMOUS_RPM_LIMIT),
-  tpmLimit: toPositiveNumber(env.LITELLM_ANONYMOUS_TPM_LIMIT, DEFAULT_ANONYMOUS_TPM_LIMIT)
+  tpmLimit: toPositiveNumber(env.LITELLM_ANONYMOUS_TPM_LIMIT, DEFAULT_ANONYMOUS_TPM_LIMIT),
+  models: userModels(env)
 })
 
 const userLimits = (env: Bindings): KeyLimits => ({
   maxBudget: toPositiveNumber(env.LITELLM_USER_MAX_BUDGET_USD, DEFAULT_USER_MAX_BUDGET_USD),
   budgetDuration: env.LITELLM_USER_BUDGET_DURATION?.trim() || DEFAULT_USER_BUDGET_DURATION,
   rpmLimit: toPositiveNumber(env.LITELLM_USER_RPM_LIMIT, DEFAULT_USER_RPM_LIMIT),
-  tpmLimit: toPositiveNumber(env.LITELLM_USER_TPM_LIMIT, DEFAULT_USER_TPM_LIMIT)
+  tpmLimit: toPositiveNumber(env.LITELLM_USER_TPM_LIMIT, DEFAULT_USER_TPM_LIMIT),
+  models: userModels(env)
 })
 
 const isTrustedUser = (env: Bindings, identity: CallerIdentity): boolean =>
-  (env.LITELLM_TRUSTED_USERS ?? '')
-    .split(',')
-    .map((id) => id.trim())
-    .filter(Boolean)
-    .includes(identity.id)
+  splitList(env.LITELLM_TRUSTED_USERS).includes(identity.id)
 
-// Budget/rate limits of a caller, read from env vars with defaults. Trusted users
+// Models and budget/rate limits of a caller, read from env vars with defaults. Trusted users
 // keep the same key as every signed-in user; only its limits differ, so adding or
 // removing one takes effect through the normal key update.
 const limitsFor = (env: Bindings, tier: KeyTier, identity: CallerIdentity): KeyLimits => {
   if (tier === 'anonymous') return anonymousLimits(env)
   const user = userLimits(env)
   if (!isTrustedUser(env, identity)) return user
+  const trustedModels = splitList(env.LITELLM_TRUSTED_MODELS)
   return {
     maxBudget: toPositiveNumber(env.LITELLM_TRUSTED_MAX_BUDGET_USD, user.maxBudget),
     budgetDuration: env.LITELLM_TRUSTED_BUDGET_DURATION?.trim() || user.budgetDuration,
     rpmLimit: toPositiveNumber(env.LITELLM_TRUSTED_RPM_LIMIT, user.rpmLimit),
-    tpmLimit: toPositiveNumber(env.LITELLM_TRUSTED_TPM_LIMIT, user.tpmLimit)
+    tpmLimit: toPositiveNumber(env.LITELLM_TRUSTED_TPM_LIMIT, user.tpmLimit),
+    models: trustedModels.length > 0 ? trustedModels : user.models
   }
 }
 
@@ -224,9 +230,9 @@ const expectedConfig = (
   namespace: string,
   tier: KeyTier
 ): ExpectedKeyConfig => {
-  const models = configuredModels(env).sort()
   const allowedRoutes = [...EXPECTED_ALLOWED_ROUTES]
   const limits = limitsFor(env, tier, identity)
+  const models = [...limits.models].sort()
   const { userId, keyAlias } = tierIdentity(tier, identity, namespace)
   // Field order here is load-bearing: the fingerprint is the durable
   // provisioning marker's scope. The original budget/model fields stay first;

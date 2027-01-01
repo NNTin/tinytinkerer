@@ -33,17 +33,22 @@
     // uses up at most one day. Visitors who are not signed in share one key.
     "LITELLM_ANONYMOUS_MAX_BUDGET_USD": "0.10",
     "LITELLM_ANONYMOUS_BUDGET_DURATION": "1d",
-    "LITELLM_ANONYMOUS_RPM_LIMIT": "3",
+    // A chat message takes about two requests.
+    "LITELLM_ANONYMOUS_RPM_LIMIT": "6",
     "LITELLM_ANONYMOUS_TPM_LIMIT": "20000",
     "LITELLM_USER_MAX_BUDGET_USD": "0.50",
     "LITELLM_USER_BUDGET_DURATION": "1d",
     "LITELLM_USER_RPM_LIMIT": "10",
     "LITELLM_USER_TPM_LIMIT": "100000",
+    // A LiteLLM access group: every model of the ChatGPT subscription. Copilot bills
+    // by use, so only trusted users get it.
+    "LITELLM_USER_MODELS": "chatgpt-subscription",
     // NNTin, by GitHub id.
     "LITELLM_TRUSTED_USERS": "18033169",
     "LITELLM_TRUSTED_MAX_BUDGET_USD": "3",
     "LITELLM_TRUSTED_RPM_LIMIT": "20",
     "LITELLM_TRUSTED_TPM_LIMIT": "300000",
+    "LITELLM_TRUSTED_MODELS": "all-proxy-models",
     // Host-provided MCP servers (issue #510, T2): KiPrint, which CanFactory's
     // embedded assistant offers every user. Its token is the MCP_HOST_TOKENS
     // secret, never a var.
@@ -83,17 +88,22 @@
         // uses up at most one day. Visitors who are not signed in share one key.
         "LITELLM_ANONYMOUS_MAX_BUDGET_USD": "0.10",
         "LITELLM_ANONYMOUS_BUDGET_DURATION": "1d",
-        "LITELLM_ANONYMOUS_RPM_LIMIT": "3",
+        // A chat message takes about two requests.
+        "LITELLM_ANONYMOUS_RPM_LIMIT": "6",
         "LITELLM_ANONYMOUS_TPM_LIMIT": "20000",
         "LITELLM_USER_MAX_BUDGET_USD": "0.50",
         "LITELLM_USER_BUDGET_DURATION": "1d",
         "LITELLM_USER_RPM_LIMIT": "10",
         "LITELLM_USER_TPM_LIMIT": "100000",
+        // A LiteLLM access group: every model of the ChatGPT subscription. Copilot bills
+        // by use, so only trusted users get it.
+        "LITELLM_USER_MODELS": "chatgpt-subscription",
         // NNTin, by GitHub id.
         "LITELLM_TRUSTED_USERS": "18033169",
         "LITELLM_TRUSTED_MAX_BUDGET_USD": "3",
         "LITELLM_TRUSTED_RPM_LIMIT": "20",
         "LITELLM_TRUSTED_TPM_LIMIT": "300000",
+        "LITELLM_TRUSTED_MODELS": "all-proxy-models",
         // kiprint.nntin.xyz is here for CanFactory production while it
         // temporarily uses this edge (see above).
         "MCP_HOST_SERVERS": "kiprint-preview.nntin.xyz,kiprint.nntin.xyz",
@@ -130,6 +140,6 @@
   //   anonymous path for every origin. See src/lib/require-auth-origins.ts.
   // - GITHUB_ALLOWED_USERS: comma-separated GitHub ids or logins allowed to use
   //   model/search/MCP proxy routes. Unset allows any valid GitHub token.
-  // - LITELLM_USER_MODELS: comma-separated LiteLLM model aliases assigned to
-  //   generated per-user keys. Unset/empty lets keys call all configured models.
+  // - LITELLM_USER_MODELS: comma-separated LiteLLM models or access groups of every
+  //   generated key. Unset/empty lets keys call all configured models.
 }

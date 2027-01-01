@@ -29,10 +29,13 @@ export type Bindings = {
   LITELLM_USER_RPM_LIMIT?: string
   /** Per-user LiteLLM token-per-minute limit (default 100000). */
   LITELLM_USER_TPM_LIMIT?: string
-  /** Comma-separated model aliases assigned to generated per-user keys. Empty means all configured models. */
+  /**
+   * Comma-separated models or LiteLLM access groups of every generated key, visitors
+   * included. Empty means all configured models.
+   */
   LITELLM_USER_MODELS?: string
   /**
-   * Comma-separated GitHub numeric ids that get the LITELLM_TRUSTED_* limits
+   * Comma-separated GitHub numeric ids that get the LITELLM_TRUSTED_* models and limits
    * instead of the LITELLM_USER_* ones. Ids only: a login can change hands.
    */
   LITELLM_TRUSTED_USERS?: string
@@ -41,11 +44,13 @@ export type Bindings = {
   LITELLM_TRUSTED_BUDGET_DURATION?: string
   LITELLM_TRUSTED_RPM_LIMIT?: string
   LITELLM_TRUSTED_TPM_LIMIT?: string
+  /** Their models, like LITELLM_USER_MODELS. 'all-proxy-models' means every model. */
+  LITELLM_TRUSTED_MODELS?: string
   /** Anonymous (unauthenticated) user LiteLLM virtual-key budget in USD (default 0.10). */
   LITELLM_ANONYMOUS_MAX_BUDGET_USD?: string
   /** Anonymous user LiteLLM budget reset duration (default 30d). */
   LITELLM_ANONYMOUS_BUDGET_DURATION?: string
-  /** Anonymous user LiteLLM request-per-minute limit (default 3). */
+  /** Anonymous user LiteLLM request-per-minute limit (default 6). */
   LITELLM_ANONYMOUS_RPM_LIMIT?: string
   /** Anonymous user LiteLLM token-per-minute limit (default 20000). */
   LITELLM_ANONYMOUS_TPM_LIMIT?: string
