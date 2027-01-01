@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Probe LiteLLM's local OpenAPI document plus model metadata endpoints. Runs
-# inside the litellm container so the master key is read from container env and
+# inside the LiteLLM pod so the master key is read from its environment and
 # never appears in shell arguments or output.
 #
 # Usage: probe-api.sh [--public-base URL] [--no-public]
-# Exit:  0 ok | 1 public route missing/failing | 2 container/internal API failing
+# Exit:  0 ok | 1 public route missing/failing | 2 pod/internal API failing
 set -euo pipefail
 
-LITELLM_CONTAINER=litellm
+export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/canfactory.yaml}"
 PUBLIC_BASE="https://litellm.nntin.xyz"
 CHECK_PUBLIC=1
 
@@ -32,12 +32,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if ! docker ps --filter "name=^${LITELLM_CONTAINER}\$" --format '{{.Names}}' | grep -qx "$LITELLM_CONTAINER"; then
-  echo "ERROR: container '${LITELLM_CONTAINER}' is not running" >&2
-  exit 2
-fi
-
-docker exec -i "$LITELLM_CONTAINER" python3 - "$PUBLIC_BASE" "$CHECK_PUBLIC" <<'PY'
+kubectl -n litellm exec -i deploy/litellm -c litellm -- python3 - "$PUBLIC_BASE" "$CHECK_PUBLIC" <<'PY'
 import json
 import os
 import sys
@@ -60,7 +55,11 @@ opener = urllib.request.build_opener(NoRedirect)
 def request(url):
     req = urllib.request.Request(
         url,
-        headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"]},
+        # Cloudflare answers 403 to Python's default User-Agent.
+        headers={
+            "Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"],
+            "User-Agent": "Mozilla/5.0 (tinytinkerer probe-api.sh)",
+        },
     )
     try:
         with opener.open(req, timeout=15) as response:

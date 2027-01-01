@@ -298,6 +298,8 @@ OAUTH_GITHUB_CLIENT_ID
 OAUTH_GITHUB_CLIENT_SECRET
 LITELLM_KEY_MANAGEMENT_API_KEY
 LITELLM_USER_KEY_SECRET
+LITELLM_KEY_MANAGEMENT_API_KEY_DEVELOP
+LITELLM_USER_KEY_SECRET_DEVELOP
 ```
 
 The edge deploy workflow maps:
@@ -306,6 +308,10 @@ The edge deploy workflow maps:
 - `OAUTH_GITHUB_CLIENT_SECRET` -> Worker secret `GITHUB_CLIENT_SECRET`
 - `LITELLM_KEY_MANAGEMENT_API_KEY` -> Worker secret `LITELLM_KEY_MANAGEMENT_API_KEY`
 - `LITELLM_USER_KEY_SECRET` -> Worker secret `LITELLM_USER_KEY_SECRET`
+
+These two are for the production edge. The develop edge gets its values from `LITELLM_KEY_MANAGEMENT_API_KEY_DEVELOP` and
+`LITELLM_USER_KEY_SECRET_DEVELOP`. Use **different** values: both edges may share one LiteLLM instance, and the key secret
+keeps their users' keys and budgets apart. Without them the develop edge answers `503` and never uses production's.
 
 Optional:
 
@@ -491,7 +497,7 @@ Usually caused by one of these:
 
 - `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is missing in GitHub Actions secrets
 - `OAUTH_GITHUB_CLIENT_ID` or `OAUTH_GITHUB_CLIENT_SECRET` is missing in GitHub Actions secrets
-- `LITELLM_KEY_MANAGEMENT_API_KEY` or `LITELLM_USER_KEY_SECRET` is missing in GitHub Actions secrets
+- `LITELLM_KEY_MANAGEMENT_API_KEY` or `LITELLM_USER_KEY_SECRET` (for develop, their `_DEVELOP` variants) is missing in GitHub Actions secrets
 - the Cloudflare token does not have enough scope for Workers deploys and zone routing changes
 - `api.tiny.nntin.xyz` cannot be provisioned as a Worker custom domain in the target zone
 

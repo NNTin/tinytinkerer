@@ -727,7 +727,7 @@ describe('edge routes', () => {
     expect(upstreamCalls(fetchSpy)).toHaveLength(4)
   })
 
-  it('lists LiteLLM chat models through the shared-key proxy, dropping embedding models by mode and by name', async () => {
+  it('lists LiteLLM chat models through the shared-key proxy, dropping embedding and speech models by mode and embeddings by name', async () => {
     const upstreamRequests: Array<{
       input: RequestInfo | URL
       init: RequestInit | undefined
@@ -753,7 +753,9 @@ describe('edge routes', () => {
                   model_name: 'openai/gpt-5',
                   model_info: { mode: 'chat' }
                 },
-                { model_name: 'voyage-2', model_info: { mode: 'embedding' } }
+                { model_name: 'voyage-2', model_info: { mode: 'embedding' } },
+                { model_name: 'stt', model_info: { mode: 'audio_transcription' } },
+                { model_name: 'tts', model_info: { mode: 'audio_speech' } }
               ]
             }),
             { status: 200, headers: { 'content-type': 'application/json' } }
@@ -770,7 +772,9 @@ describe('edge routes', () => {
               // Embedding models without 'embedding' in the id: caught by
               // the standalone 'embed' token / the /model/info mode.
               { id: 'cohere/embed-english-v3.0', object: 'model' },
-              { id: 'voyage-2', object: 'model' }
+              { id: 'voyage-2', object: 'model' },
+              { id: 'stt', object: 'model' },
+              { id: 'tts', object: 'model' }
             ]
           }),
           {

@@ -11,68 +11,32 @@ be trusted because they reuse the develop edge.
 .agent/skills/litellm/tools/probe-api.sh
 ```
 
-`probe-api.sh` checks the internal OpenAPI document, internal `/model/info`, and
-the public `/model/info` route without printing secrets. The LiteLLM container
-image may not have `curl`; prefer the probe script or Python `urllib` through
-`docker exec -i litellm python3 -`.
+`probe-api.sh` checks the internal OpenAPI document, internal `/model/info`, and the public `/model/info` route without
+printing secrets.
 
-## 2. Inspect OpenAPI or endpoint behavior locally
+## 2. Inspect OpenAPI or endpoint behavior
 
-Public docs routes (`/openapi.json`, `/swagger/*`, `/redoc`) are intentionally
-behind Authentik. Inspect OpenAPI from inside the container:
+Public docs routes (`/openapi.json`, `/redoc`) are intentionally behind Authentik. Inspect them from inside the pod:
 
 ```bash
-docker exec -i litellm python3 - <<'PY'
+kubectl -n litellm exec -i deploy/litellm -c litellm -- python3 - <<'PY'
 import json, os, urllib.request
 req = urllib.request.Request(
     "http://localhost:4000/openapi.json",
     headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"]},
 )
 with urllib.request.urlopen(req, timeout=15) as response:
-    paths = sorted(json.load(response)["paths"])
-for path in paths:
-    if "model" in path:
-        print(path)
+    print("\n".join(path for path in sorted(json.load(response)["paths"]) if "model" in path))
 PY
 ```
 
-For response-shape work, query the local container first, then the public host.
-If local works but public returns a redirect to Authentik, Traefik does not
-expose that path yet.
+If a path works there but redirects to Authentik on the public host, it is not open.
 
-## 3. Expose a new public LiteLLM API path
+## 3. Open another public LiteLLM API path
 
-Edit the LiteLLM service repo:
-
-```bash
-SERVICE_DIR=~/git/lair.nntin.xyz/projects/nntin-labs/services/litellm
-COMPOSE_ROOT=~/git/lair.nntin.xyz/projects/nntin-labs
-git -C "$COMPOSE_ROOT" status --short --branch
-```
-
-Update `docker-compose.yml` Traefik labels in `$SERVICE_DIR`, and update
-`README.md` plus `Architecture.md` in the same change. Keep admin/control-plane
-routes behind Authentik; expose only narrow data-plane or metadata paths that
-LiteLLM virtual keys should authorize.
-
-Validate and apply from the compose root that owns the running containers:
-
-```bash
-cd "$COMPOSE_ROOT"
-docker compose config --quiet
-docker compose up -d litellm
-docker inspect litellm --format '{{ index .Config.Labels "com.docker.compose.project" }}'
-```
-
-The running project is `nntin-labs`; running compose from the service directory
-can target the wrong project and fail to update the live container. Recreate only
-`litellm` unless the database/config volume must change. Then run:
-
-```bash
-.agent/skills/litellm/tools/probe-api.sh
-.agent/skills/litellm/tools/litellm-status.sh
-.agent/skills/litellm/tools/smoke-test-models.sh chatgpt/gpt-6.1-sol
-```
+Add it to `infrastructure/kubernetes/services/litellm/route.yaml` in lair.nntin.xyz. Open only exact data or metadata paths that
+LiteLLM protects with keys; admin paths stay behind Authentik. Apply with
+`kubectl apply --server-side -k infrastructure/kubernetes/services/litellm`, then run `probe-api.sh`.
 
 ## 4. Mind LiteLLM virtual-key route scopes
 
@@ -97,7 +61,7 @@ Existing keys can be repaired in place through `/key/update` with the same
 ## 5. Run the local edge worker against real LiteLLM
 
 PR preview frontends may call the shared develop edge. For edge changes, use the
-local worker from `docs/vercel-deployment.md`: frontend on `localhost:3111`,
+local worker from `docs/self-hosting/vercel-deployment.md`: frontend on `localhost:3111`,
 edge on `localhost:8787`.
 
 Avoid committing secrets to `.dev.vars`. Use a temporary env file and remove it
@@ -109,7 +73,7 @@ chmod 600 "$tmp_env"
 {
   printf 'LITELLM_BASE_URL=https://litellm.nntin.xyz\n'
   printf 'LITELLM_KEY_MANAGEMENT_API_KEY='
-  docker exec litellm printenv LITELLM_MASTER_KEY
+  kubectl -n litellm get secret litellm -o jsonpath='{.data.LITELLM_MASTER_KEY}' | base64 -d; echo
   printf 'LITELLM_USER_KEY_SECRET=local-litellm-%s\n' "$(date +%s)"
 } > "$tmp_env"
 
@@ -137,7 +101,7 @@ following host and port flags reach Vite.
 For edge route debugging, `app.fetch` is faster than starting both servers:
 
 ```bash
-LITELLM_KEY_MANAGEMENT_API_KEY="$(docker exec litellm printenv LITELLM_MASTER_KEY)" \
+LITELLM_KEY_MANAGEMENT_API_KEY="$(kubectl -n litellm get secret litellm -o jsonpath='{.data.LITELLM_MASTER_KEY}' | base64 -d)" \
 pnpm exec tsx <<'TS'
 import crypto from 'node:crypto'
 import app from './apps/edge/src/index.ts'
@@ -186,6 +150,6 @@ arrived.
 
 - Stop Wrangler/Vite sessions before responding.
 - Remove temporary env files and Playwright scratch output (`.playwright-mcp/`).
-- Run `git status --short --branch` in both tinytinkerer and the lair compose
-  root.
+- Delete the `tinytinkerer-*` keys that the local secret created (admin page, Virtual Keys).
+- Run `git status --short --branch` in both repositories.
 - Do not commit unless asked.

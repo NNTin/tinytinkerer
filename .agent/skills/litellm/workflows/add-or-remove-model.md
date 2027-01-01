@@ -1,73 +1,20 @@
-# Add or remove a LiteLLM model alias (end-to-end rollout)
+# Add or remove a LiteLLM model
 
-Use for: exposing a new model to tinytinkerer, or retiring an alias (e.g. an
-unsupported `chatgpt/*` model). A partial rollout is worse than none — config,
-live process, virtual key, and service docs must move together.
+The list is `infrastructure/kubernetes/services/litellm/config.yaml` in lair.nntin.xyz. That repository is changed directly on
+`develop`; its `docs/litellm/deployment.md` describes the models and sign-ins.
 
-`SERVICE_DIR=~/git/lair.nntin.xyz/projects/nntin-labs/services/litellm`
+1. Record the state before: `.agent/skills/litellm/tools/litellm-status.sh`.
+2. Edit `config.yaml`. Copy the shape of an entry with the same prefix, including `model_info`.
+3. Apply it, in the lair checkout. LiteLLM restarts and is offline for about 30 seconds:
 
-## 1. Preflight
+   ```bash
+   kubectl apply --server-side -k infrastructure/kubernetes/services/litellm
+   kubectl -n litellm rollout status deploy/litellm
+   ```
 
-```bash
-git -C ~/git/lair.nntin.xyz/projects/nntin-labs status --short --branch
-.agent/skills/litellm/tools/litellm-status.sh
-```
-
-Don't trample unrelated changes in the lair repo; capture the before-state.
-
-## 2. Edit `$SERVICE_DIR/config.yaml`
-
-Add or remove the `model_list` entry. For `chatgpt/*` aliases copy the existing
-`chatgpt/gpt-6.1-sol` entry shape, including `model_info.mode: responses`.
-GitHub-backed `openai/*` aliases use `api_base: https://models.github.ai/inference`
-and `api_key: os.environ/GITHUB_MODELS_TOKEN`.
-
-## 3. Restart the process
-
-```bash
-cd ~/git/lair.nntin.xyz/projects/nntin-labs
-docker compose restart litellm
-```
-
-The config is bind-mounted but read at startup only; `docker compose up -d`
-may no-op on an unchanged container — use `restart`.
-
-## 4. Verify the live list picked up the change
-
-```bash
-.agent/skills/litellm/tools/list-live-models.sh
-```
-
-## 5. Gate for additions: smoke test
-
-```bash
-.agent/skills/litellm/tools/smoke-test-models.sh <new-model>
-```
-
-**Listed ≠ callable.** A `chatgpt/*` alias can appear in `/v1/models` and still
-be rejected upstream (`The '<model>' model is not supported when using Codex
-with a ChatGPT account.`). On `ERR`, stop: remove the alias from `config.yaml`
-again and restart — do not proceed to the key sync.
-
-## 6. Sync the virtual-key scope
-
-```bash
-.agent/skills/litellm/tools/sync-virtual-key.sh            # dry run, review diff
-.agent/skills/litellm/tools/sync-virtual-key.sh --apply
-```
-
-## 7. Update the service docs together
-
-All three in `$SERVICE_DIR`: `README.md`, `Architecture.md`,
-`ChatGPT-Models-Runbook.md` (model inventory / mapping sections).
-
-## 8. Verify the end state
-
-- `.agent/skills/litellm/tools/litellm-status.sh` exits 0.
-- tinytinkerer side: the edge caches model lists for 5 minutes and the browser
-  caches in memory — wait or use the Settings refresh before judging.
-
-## 9. Close out
-
-Do not commit either repo unless asked. Report exactly what changed: config
-entry, restart, smoke result, key scope diff, docs touched.
+4. Test a new model: `.agent/skills/litellm/tools/smoke-test-models.sh <model>`. If it prints `ERR`, remove it again: listed does
+   not mean usable.
+5. If `LITELLM_USER_MODELS` is set in `apps/edge/wrangler.jsonc`, add the model there too, in **both** environments, through a
+   PR. When it is empty, users see every model.
+6. If the default model goes away, change `DEFAULT_LITELLM_MODEL` in `packages/shared/contracts/src/edge.ts`.
+7. Run `litellm-status.sh` again; it must exit 0. The edge caches model lists for 5 minutes.

@@ -137,11 +137,18 @@ const toPositiveNumber = (raw: string | undefined, fallback: number): number => 
   return Number.isFinite(value) && value > 0 ? value : fallback
 }
 
-const configuredModels = (env: Bindings): string[] =>
-  (env.LITELLM_USER_MODELS ?? '')
+// LiteLLM's own name for "every model". An empty list means the same for chat, but
+// since LiteLLM 1.115 `/v1/models` then asks the key's USER for their models, and
+// returns none for a user without a database record. We never create those.
+const ALL_MODELS = 'all-proxy-models'
+
+const configuredModels = (env: Bindings): string[] => {
+  const models = (env.LITELLM_USER_MODELS ?? '')
     .split(',')
     .map((model) => model.trim())
     .filter(Boolean)
+  return models.length > 0 ? models : [ALL_MODELS]
+}
 
 const arraysEqual = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((value, index) => value === b[index])

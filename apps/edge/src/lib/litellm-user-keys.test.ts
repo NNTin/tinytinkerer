@@ -202,6 +202,8 @@ describe('litellm-user-keys', () => {
     expect(body['budget_duration']).toBe('30d')
     expect(body['rpm_limit']).toBe(10)
     expect(body['tpm_limit']).toBe(100000)
+    // Never an empty list: LiteLLM 1.115+ then lists no models for our users.
+    expect(body['models']).toEqual(['all-proxy-models'])
   })
 
   it('derives a DISTINCT key, user_id and alias for each GitHub user (per-user isolation)', async () => {

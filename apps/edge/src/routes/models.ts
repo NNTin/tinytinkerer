@@ -267,6 +267,21 @@ const looksLikeEmbeddingModel = (id: string): boolean => {
   return lower.includes('embedding') || /(^|[^a-z])embed($|[^a-z])/.test(lower)
 }
 
+// LiteLLM modes of models that cannot chat. A list of what to hide, not of what
+// to show: an unknown mode must not make a chat model disappear.
+const NON_CHAT_MODES = new Set([
+  'embedding',
+  'audio_transcription',
+  'audio_speech',
+  'image_generation',
+  'image_edit',
+  'video_generation',
+  'moderation',
+  'rerank',
+  'ocr',
+  'search'
+])
+
 // Best-effort per-model enrichment from `/model/info`: the chat/embedding `mode`
 // the OpenAI-compatible `/v1/models` omits, plus the context-window token limits
 // the context-usage gauge needs (issue #264).
@@ -342,12 +357,12 @@ const toLiteLLMModels = (
   return entries.flatMap((model) => {
     const id = model.id.trim()
     if (!id) return []
-    // Drop embedding models from the chat picker: trust the /model/info mode
+    // Drop embedding, speech and other non-chat models from the picker: trust the /model/info mode
     // when known, fall back to the name heuristic otherwise.
     const info = modelInfo.get(id)
-    const isEmbedding =
-      info?.mode !== undefined ? info.mode === 'embedding' : looksLikeEmbeddingModel(id)
-    if (isEmbedding) return []
+    const cannotChat =
+      info?.mode !== undefined ? NON_CHAT_MODES.has(info.mode) : looksLikeEmbeddingModel(id)
+    if (cannotChat) return []
     const publisher = id.includes('/') ? id.split('/')[0] : model.owned_by
     // Surface the context-window limits when known so the frontend gauge can
     // compute percent_context_used; omit `limits` entirely when unknown so the
