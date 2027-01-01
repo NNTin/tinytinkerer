@@ -31,6 +31,16 @@ export type Bindings = {
   LITELLM_USER_TPM_LIMIT?: string
   /** Comma-separated model aliases assigned to generated per-user keys. Empty means all configured models. */
   LITELLM_USER_MODELS?: string
+  /**
+   * Comma-separated GitHub numeric ids that get the LITELLM_TRUSTED_* limits
+   * instead of the LITELLM_USER_* ones. Ids only: a login can change hands.
+   */
+  LITELLM_TRUSTED_USERS?: string
+  /** Limits of LITELLM_TRUSTED_USERS. Each defaults to the LITELLM_USER_* value. */
+  LITELLM_TRUSTED_MAX_BUDGET_USD?: string
+  LITELLM_TRUSTED_BUDGET_DURATION?: string
+  LITELLM_TRUSTED_RPM_LIMIT?: string
+  LITELLM_TRUSTED_TPM_LIMIT?: string
   /** Anonymous (unauthenticated) user LiteLLM virtual-key budget in USD (default 0.10). */
   LITELLM_ANONYMOUS_MAX_BUDGET_USD?: string
   /** Anonymous user LiteLLM budget reset duration (default 30d). */

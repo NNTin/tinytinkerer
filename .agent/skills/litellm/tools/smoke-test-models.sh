@@ -5,22 +5,17 @@
 # upstream error detail (truncated); never prints keys.
 #
 # Usage: smoke-test-models.sh [MODEL ...]   (default: all live chatgpt/* models)
-# Exit:  0 all OK | 1 any ERR | 2 nothing to test / container down
+# Exit:  0 all OK | 1 any ERR | 2 nothing to test / pod down
 set -euo pipefail
 
-LITELLM_CONTAINER=litellm
+export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/canfactory.yaml}"
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   sed -n '2,9p' "${BASH_SOURCE[0]}"
   exit 0
 fi
 
-if ! docker ps --filter "name=^${LITELLM_CONTAINER}\$" --format '{{.Names}}' | grep -qx "$LITELLM_CONTAINER"; then
-  echo "ERROR: container '${LITELLM_CONTAINER}' is not running" >&2
-  exit 2
-fi
-
-docker exec -i "$LITELLM_CONTAINER" sh -lc 'python3 - "$@"' sh "$@" <<'PY'
+kubectl -n litellm exec -i deploy/litellm -c litellm -- python3 - "$@" <<'PY'
 import json
 import os
 import sys

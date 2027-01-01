@@ -202,6 +202,31 @@ describe('litellm-user-keys', () => {
     expect(body['budget_duration']).toBe('30d')
     expect(body['rpm_limit']).toBe(10)
     expect(body['tpm_limit']).toBe(100000)
+    // Never an empty list: LiteLLM 1.115+ then lists no models for our users.
+    expect(body['models']).toEqual(['all-proxy-models'])
+  })
+
+  it('gives LITELLM_TRUSTED_USERS their own limits, matched by GitHub id only', async () => {
+    const env: Bindings = {
+      ...CONFIGURED_ENV,
+      LITELLM_TRUSTED_USERS: `999, ${IDENTITY.id}, ${OTHER_IDENTITY.login}`,
+      LITELLM_USER_MAX_BUDGET_USD: '0.5',
+      LITELLM_USER_BUDGET_DURATION: '1d',
+      LITELLM_TRUSTED_MAX_BUDGET_USD: '3',
+      LITELLM_TRUSTED_RPM_LIMIT: '20'
+    }
+    const limitsOf = async (identity: typeof IDENTITY) => {
+      const fetchSpy = keyManagementStub({})
+      vi.stubGlobal('fetch', fetchSpy)
+      await resolveLiteLLMUserKey(env, BASE_URL, identity)
+      const body = generateBody(fetchSpy)
+      return [body['max_budget'], body['budget_duration'], body['rpm_limit'], body['tpm_limit']]
+    }
+
+    // Unset trusted values fall back to the per-user ones.
+    expect(await limitsOf(IDENTITY)).toEqual([3, '1d', 20, 100000])
+    // Listed by login, which can change hands: not trusted.
+    expect(await limitsOf(OTHER_IDENTITY)).toEqual([0.5, '1d', 10, 100000])
   })
 
   it('derives a DISTINCT key, user_id and alias for each GitHub user (per-user isolation)', async () => {

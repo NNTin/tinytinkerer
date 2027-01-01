@@ -6,7 +6,7 @@
 # Exit:  0 ok | 1 container not running | 2 /v1/models request failed
 set -euo pipefail
 
-LITELLM_CONTAINER=litellm
+export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/canfactory.yaml}"
 
 PREFIX=""
 while [[ $# -gt 0 ]]; do
@@ -26,12 +26,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if ! docker ps --filter "name=^${LITELLM_CONTAINER}\$" --format '{{.Names}}' | grep -qx "$LITELLM_CONTAINER"; then
-  echo "ERROR: container '${LITELLM_CONTAINER}' is not running" >&2
-  exit 1
-fi
-
-if ! docker exec -i "$LITELLM_CONTAINER" sh -lc 'python3 - "$1"' sh "$PREFIX" <<'PY'; then
+if ! kubectl -n litellm exec -i deploy/litellm -c litellm -- python3 - "$PREFIX" <<'PY'; then
 import json
 import os
 import sys
@@ -48,6 +43,6 @@ for model_id in sorted(model["id"] for model in payload["data"]):
     if model_id.startswith(prefix):
         print(model_id)
 PY
-  echo "ERROR: /v1/models request failed inside container '${LITELLM_CONTAINER}'" >&2
+  echo "ERROR: /v1/models request failed inside LiteLLM's pod" >&2
   exit 2
 fi

@@ -64,8 +64,12 @@ jobs:
         env:
           OAUTH_GITHUB_CLIENT_ID: ${{ secrets.OAUTH_GITHUB_CLIENT_ID }}
           OAUTH_GITHUB_CLIENT_SECRET: ${{ secrets.OAUTH_GITHUB_CLIENT_SECRET }}
-          LITELLM_KEY_MANAGEMENT_API_KEY: ${{ secrets.LITELLM_KEY_MANAGEMENT_API_KEY }}
-          LITELLM_USER_KEY_SECRET: ${{ secrets.LITELLM_USER_KEY_SECRET }}
+          # Both edges share one LiteLLM, so each has its own values: a leaked develop
+          # secret must not open production, and their users' budgets stay apart.
+          # Without the develop values the develop edge answers 503; it never falls
+          # back to production's.
+          LITELLM_KEY_MANAGEMENT_API_KEY: ${{ github.ref == 'refs/heads/develop' && secrets.LITELLM_KEY_MANAGEMENT_API_KEY_DEVELOP || github.ref != 'refs/heads/develop' && secrets.LITELLM_KEY_MANAGEMENT_API_KEY || '' }}
+          LITELLM_USER_KEY_SECRET: ${{ github.ref == 'refs/heads/develop' && secrets.LITELLM_USER_KEY_SECRET_DEVELOP || github.ref != 'refs/heads/develop' && secrets.LITELLM_USER_KEY_SECRET || '' }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN_EDGE }}
           # Host-provided MCP server tokens (issue #510, T2), one JSON object
