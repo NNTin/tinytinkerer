@@ -311,7 +311,7 @@ The edge deploy workflow maps:
 
 These two are for the production edge. The develop edge gets its values from `LITELLM_KEY_MANAGEMENT_API_KEY_DEVELOP` and
 `LITELLM_USER_KEY_SECRET_DEVELOP`. Use **different** values: both edges may share one LiteLLM instance, and the key secret
-keeps their users' keys and budgets apart. Without them the develop edge answers `503` and never uses production's.
+keeps their users' keys and budgets apart. The deploy stops when they are missing.
 
 Optional:
 

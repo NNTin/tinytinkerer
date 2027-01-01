@@ -25,7 +25,7 @@ echo "$live_models"
 echo
 
 echo "== tinytinkerer's keys (empty models = every model) =="
-kubectl -n litellm exec -i postgres-0 -- psql -U postgres -d litellm -P pager=off -f - <<'SQL'
+kubectl -n litellm exec -i postgres-0 -- psql -U postgres -d litellm -P pager=off -v ON_ERROR_STOP=1 -f - <<'SQL' || exit 2
 select key_alias, models, max_budget, round(spend::numeric, 4) as spend, rpm_limit, tpm_limit, updated_at::date
 from "LiteLLM_VerificationToken" where key_alias like 'tinytinkerer-%' order by key_alias;
 SQL

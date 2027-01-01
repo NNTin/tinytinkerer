@@ -150,6 +150,9 @@ arrived.
 
 - Stop Wrangler/Vite sessions before responding.
 - Remove temporary env files and Playwright scratch output (`.playwright-mcp/`).
-- Delete the `tinytinkerer-*` keys that the local secret created (admin page, Virtual Keys).
+- Delete the keys that the local secret created (admin page, Virtual Keys): only `tinytinkerer-<namespace>-...` with the
+  namespace of this run. To get it, use the `LITELLM_USER_KEY_SECRET` of the run:
+  `printf 'tinytinkerer-litellm-deployment:v1:%s' "$SECRET" | sha256sum | cut -c1-12`. Other namespaces are real users, and
+  `tinytinkerer-edge-management-*` are the Workers' own keys.
 - Run `git status --short --branch` in both repositories.
 - Do not commit unless asked.
