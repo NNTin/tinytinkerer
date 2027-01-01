@@ -64,7 +64,7 @@
     "rollup": "4.60.4",
     "tailwindcss": "4.3.0",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
+    "vite": "8.1.7",
     "vitest": "4.1.12",
     "zod": "4.6.7"
   }
