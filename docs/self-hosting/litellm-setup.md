@@ -163,6 +163,15 @@ Configuration lives in these Worker values:
 - `LITELLM_USER_MODELS` (var, optional) — comma-separated LiteLLM model aliases
   assigned to generated user keys. Empty means all configured models.
 
+**Trusted users (optional):** higher limits for some signed-in users, for example yourself.
+
+- `LITELLM_TRUSTED_USERS` (var) — comma-separated GitHub numeric ids (`gh api users/<login> --jq .id`).
+- `LITELLM_TRUSTED_MAX_BUDGET_USD`, `LITELLM_TRUSTED_BUDGET_DURATION`, `LITELLM_TRUSTED_RPM_LIMIT`,
+  `LITELLM_TRUSTED_TPM_LIMIT` (vars) — their limits. Each one that is unset uses the per-user value.
+
+Budgets only work for models that LiteLLM has a price for. It counts subscription models such as
+`chatgpt/*` as free: set `model_info.base_model` to the same model without the prefix.
+
 **Anonymous (unauthenticated) rate limits and budgets:**
 
 - `LITELLM_ANONYMOUS_MAX_BUDGET_USD` (var, default `0.10`) — shared budget for all

@@ -160,30 +160,47 @@ const arraysEqual = (a: readonly string[], b: readonly string[]): boolean =>
 // identical, so it lives in one resolveLiteLLMKey (below) parameterized by tier.
 type KeyTier = 'user' | 'anonymous'
 
-// Budget/rate limits for a tier, read from the tier's own env vars with the
-// tier's defaults. Kept as one switch so a new limit is added in a single place
-// for both tiers.
-const tierLimits = (
-  env: Bindings,
-  tier: KeyTier
-): Pick<ExpectedKeyConfig, 'maxBudget' | 'budgetDuration' | 'rpmLimit' | 'tpmLimit'> =>
-  tier === 'anonymous'
-    ? {
-        maxBudget: toPositiveNumber(
-          env.LITELLM_ANONYMOUS_MAX_BUDGET_USD,
-          DEFAULT_ANONYMOUS_MAX_BUDGET_USD
-        ),
-        budgetDuration:
-          env.LITELLM_ANONYMOUS_BUDGET_DURATION?.trim() || DEFAULT_ANONYMOUS_BUDGET_DURATION,
-        rpmLimit: toPositiveNumber(env.LITELLM_ANONYMOUS_RPM_LIMIT, DEFAULT_ANONYMOUS_RPM_LIMIT),
-        tpmLimit: toPositiveNumber(env.LITELLM_ANONYMOUS_TPM_LIMIT, DEFAULT_ANONYMOUS_TPM_LIMIT)
-      }
-    : {
-        maxBudget: toPositiveNumber(env.LITELLM_USER_MAX_BUDGET_USD, DEFAULT_USER_MAX_BUDGET_USD),
-        budgetDuration: env.LITELLM_USER_BUDGET_DURATION?.trim() || DEFAULT_USER_BUDGET_DURATION,
-        rpmLimit: toPositiveNumber(env.LITELLM_USER_RPM_LIMIT, DEFAULT_USER_RPM_LIMIT),
-        tpmLimit: toPositiveNumber(env.LITELLM_USER_TPM_LIMIT, DEFAULT_USER_TPM_LIMIT)
-      }
+type KeyLimits = Pick<ExpectedKeyConfig, 'maxBudget' | 'budgetDuration' | 'rpmLimit' | 'tpmLimit'>
+
+const anonymousLimits = (env: Bindings): KeyLimits => ({
+  maxBudget: toPositiveNumber(
+    env.LITELLM_ANONYMOUS_MAX_BUDGET_USD,
+    DEFAULT_ANONYMOUS_MAX_BUDGET_USD
+  ),
+  budgetDuration:
+    env.LITELLM_ANONYMOUS_BUDGET_DURATION?.trim() || DEFAULT_ANONYMOUS_BUDGET_DURATION,
+  rpmLimit: toPositiveNumber(env.LITELLM_ANONYMOUS_RPM_LIMIT, DEFAULT_ANONYMOUS_RPM_LIMIT),
+  tpmLimit: toPositiveNumber(env.LITELLM_ANONYMOUS_TPM_LIMIT, DEFAULT_ANONYMOUS_TPM_LIMIT)
+})
+
+const userLimits = (env: Bindings): KeyLimits => ({
+  maxBudget: toPositiveNumber(env.LITELLM_USER_MAX_BUDGET_USD, DEFAULT_USER_MAX_BUDGET_USD),
+  budgetDuration: env.LITELLM_USER_BUDGET_DURATION?.trim() || DEFAULT_USER_BUDGET_DURATION,
+  rpmLimit: toPositiveNumber(env.LITELLM_USER_RPM_LIMIT, DEFAULT_USER_RPM_LIMIT),
+  tpmLimit: toPositiveNumber(env.LITELLM_USER_TPM_LIMIT, DEFAULT_USER_TPM_LIMIT)
+})
+
+const isTrustedUser = (env: Bindings, identity: CallerIdentity): boolean =>
+  (env.LITELLM_TRUSTED_USERS ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .includes(identity.id)
+
+// Budget/rate limits of a caller, read from env vars with defaults. Trusted users
+// keep the same key as every signed-in user; only its limits differ, so adding or
+// removing one takes effect through the normal key update.
+const limitsFor = (env: Bindings, tier: KeyTier, identity: CallerIdentity): KeyLimits => {
+  if (tier === 'anonymous') return anonymousLimits(env)
+  const user = userLimits(env)
+  if (!isTrustedUser(env, identity)) return user
+  return {
+    maxBudget: toPositiveNumber(env.LITELLM_TRUSTED_MAX_BUDGET_USD, user.maxBudget),
+    budgetDuration: env.LITELLM_TRUSTED_BUDGET_DURATION?.trim() || user.budgetDuration,
+    rpmLimit: toPositiveNumber(env.LITELLM_TRUSTED_RPM_LIMIT, user.rpmLimit),
+    tpmLimit: toPositiveNumber(env.LITELLM_TRUSTED_TPM_LIMIT, user.tpmLimit)
+  }
+}
 
 // The LiteLLM user_id and key_alias for a tier. The anonymous tier uses a fixed
 // identity regardless of the (ANONYMOUS_IDENTITY) caller; the user tier keys off
@@ -209,7 +226,7 @@ const expectedConfig = (
 ): ExpectedKeyConfig => {
   const models = configuredModels(env).sort()
   const allowedRoutes = [...EXPECTED_ALLOWED_ROUTES]
-  const limits = tierLimits(env, tier)
+  const limits = limitsFor(env, tier, identity)
   const { userId, keyAlias } = tierIdentity(tier, identity, namespace)
   // Field order here is load-bearing: the fingerprint is the durable
   // provisioning marker's scope. The original budget/model fields stay first;
