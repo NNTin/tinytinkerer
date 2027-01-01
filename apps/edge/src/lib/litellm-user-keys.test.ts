@@ -260,6 +260,25 @@ describe('litellm-user-keys', () => {
     expect(fetchSpy.mock.calls.length).toBe(callsAfterFirst)
   })
 
+  it.each([
+    ['an empty model list', { models: [] }, { models: ['all-proxy-models'] }],
+    [
+      'limits of a user who is no longer trusted',
+      { max_budget: 3, rpm_limit: 20 },
+      { max_budget: 1, rpm_limit: 10 }
+    ]
+  ])('updates an existing key with %s', async (_, existing, expected) => {
+    const fetchSpy = keyManagementStub({
+      keyInfoForAttempt: (_attempt, requestedAlias) =>
+        jsonResponse({ info: [{ key_alias: requestedAlias, ...existing }] })
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+
+    await resolveLiteLLMUserKey(CONFIGURED_ENV, BASE_URL, IDENTITY)
+
+    expect(requestBodyForPath(fetchSpy, '/key/update')).toMatchObject(expected)
+  })
+
   it('reconciles an existing key whose budget has drifted from the configured value', async () => {
     const fetchSpy = keyManagementStub({
       keyInfoForAttempt: (_attempt, requestedAlias) =>

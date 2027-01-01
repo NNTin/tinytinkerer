@@ -259,12 +259,12 @@ export const requireLiteLLMConfiguration = (env: Bindings): string | undefined =
 }
 
 // `/v1/models` carries no `mode`, so when `/model/info` is unavailable the
-// model NAME is the only embedding signal: match 'embedding' anywhere plus
-// 'embed' as a standalone token (cohere/embed-english-v3.0). Models whose
-// names carry no hint at all (voyage-2) are only caught by the mode lookup.
-const looksLikeEmbeddingModel = (id: string): boolean => {
+// model NAME is the only signal: match 'embedding' anywhere plus 'embed', 'stt'
+// and 'tts' as standalone tokens (cohere/embed-english-v3.0, gpt-4o-mini-tts).
+// Models whose names carry no hint (voyage-2) are only caught by the mode lookup.
+const looksLikeNonChatModel = (id: string): boolean => {
   const lower = id.toLowerCase()
-  return lower.includes('embedding') || /(^|[^a-z])embed($|[^a-z])/.test(lower)
+  return lower.includes('embedding') || /(^|[^a-z])(embed|stt|tts)($|[^a-z])/.test(lower)
 }
 
 // LiteLLM modes of models that cannot chat. A list of what to hide, not of what
@@ -361,7 +361,7 @@ const toLiteLLMModels = (
     // when known, fall back to the name heuristic otherwise.
     const info = modelInfo.get(id)
     const cannotChat =
-      info?.mode !== undefined ? NON_CHAT_MODES.has(info.mode) : looksLikeEmbeddingModel(id)
+      info?.mode !== undefined ? NON_CHAT_MODES.has(info.mode) : looksLikeNonChatModel(id)
     if (cannotChat) return []
     const publisher = id.includes('/') ? id.split('/')[0] : model.owned_by
     // Surface the context-window limits when known so the frontend gauge can

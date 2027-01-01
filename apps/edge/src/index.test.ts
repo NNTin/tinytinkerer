@@ -772,6 +772,7 @@ describe('edge routes', () => {
               // Embedding models without 'embedding' in the id: caught by
               // the standalone 'embed' token / the /model/info mode.
               { id: 'cohere/embed-english-v3.0', object: 'model' },
+              { id: 'openai/gpt-4o-mini-tts', object: 'model' },
               { id: 'voyage-2', object: 'model' },
               { id: 'stt', object: 'model' },
               { id: 'tts', object: 'model' }
