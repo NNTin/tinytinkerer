@@ -206,27 +206,41 @@ describe('litellm-user-keys', () => {
     expect(body['models']).toEqual(['all-proxy-models'])
   })
 
-  it('gives LITELLM_TRUSTED_USERS their own limits, matched by GitHub id only', async () => {
+  it('gives LITELLM_TRUSTED_USERS their own limits and models, matched by GitHub id only', async () => {
     const env: Bindings = {
       ...CONFIGURED_ENV,
       LITELLM_TRUSTED_USERS: `999, ${IDENTITY.id}, ${OTHER_IDENTITY.login}`,
       LITELLM_USER_MAX_BUDGET_USD: '0.5',
       LITELLM_USER_BUDGET_DURATION: '1d',
       LITELLM_TRUSTED_MAX_BUDGET_USD: '3',
-      LITELLM_TRUSTED_RPM_LIMIT: '20'
+      LITELLM_TRUSTED_RPM_LIMIT: '20',
+      LITELLM_USER_MODELS: 'chatgpt-subscription',
+      LITELLM_TRUSTED_MODELS: 'all-proxy-models'
     }
     const limitsOf = async (identity: typeof IDENTITY) => {
       const fetchSpy = keyManagementStub({})
       vi.stubGlobal('fetch', fetchSpy)
       await resolveLiteLLMUserKey(env, BASE_URL, identity)
       const body = generateBody(fetchSpy)
-      return [body['max_budget'], body['budget_duration'], body['rpm_limit'], body['tpm_limit']]
+      return [
+        body['max_budget'],
+        body['budget_duration'],
+        body['rpm_limit'],
+        body['tpm_limit'],
+        body['models']
+      ]
     }
 
     // Unset trusted values fall back to the per-user ones.
-    expect(await limitsOf(IDENTITY)).toEqual([3, '1d', 20, 100000])
+    expect(await limitsOf(IDENTITY)).toEqual([3, '1d', 20, 100000, ['all-proxy-models']])
     // Listed by login, which can change hands: not trusted.
-    expect(await limitsOf(OTHER_IDENTITY)).toEqual([0.5, '1d', 10, 100000])
+    expect(await limitsOf(OTHER_IDENTITY)).toEqual([
+      0.5,
+      '1d',
+      10,
+      100000,
+      ['chatgpt-subscription']
+    ])
   })
 
   it('derives a DISTINCT key, user_id and alias for each GitHub user (per-user isolation)', async () => {
@@ -441,7 +455,7 @@ describe('litellm-user-keys', () => {
     expect(body['user_id']).toBe('anonymous')
     expect(body['max_budget']).toBe(0.1)
     expect(body['budget_duration']).toBe('30d')
-    expect(body['rpm_limit']).toBe(3)
+    expect(body['rpm_limit']).toBe(6)
     expect(body['tpm_limit']).toBe(20000)
     expect(body['allowed_routes']).toEqual(['llm_api_routes', 'info_routes'])
     expect(body['key_type']).toBeUndefined()

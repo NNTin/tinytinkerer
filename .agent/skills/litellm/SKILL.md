@@ -78,7 +78,9 @@ All read secrets inside the pods and print only model names and statuses, never 
 - Each Worker (develop, production) has its own management key and its own `LITELLM_USER_KEY_SECRET`. It creates one key per
   GitHub user, `tinytinkerer-<namespace>-github-<id>`, and one for visitors, `tinytinkerer-<namespace>-anonymous`. The
   namespace is derived from the secret. There is no shared key to keep in sync: the edge applies changed limits and
-  `LITELLM_USER_MODELS` at the user's next request.
+  models at the user's next request.
+- Visitors and signed-in users get the access group `chatgpt-subscription`; `LITELLM_TRUSTED_USERS` get every model. The
+  picker shows what the caller's key may use.
 - Two caches follow: the edge keeps model lists for 5 minutes, the browser keeps them in memory (Settings refresh bypasses it).
 - **Listed does not mean usable.** A `chatgpt/*` model can be listed and still be refused by the account. Never expose one
   that fails `tools/smoke-test-models.sh`, not even as a fallback.

@@ -14,7 +14,7 @@ The list is `infrastructure/kubernetes/services/litellm/config.yaml` in lair.nnt
 
 4. Test a new model: `.agent/skills/litellm/tools/smoke-test-models.sh <model>`. If it prints `ERR`, remove it again: listed does
    not mean usable.
-5. If `LITELLM_USER_MODELS` is set in `apps/edge/wrangler.jsonc`, add the model there too, in **both** environments, through a
-   PR. When it is empty, users see every model.
+5. Who sees it: `model_info.access_groups: [chatgpt-subscription]` in `config.yaml` offers it to everyone, visitors included.
+   Without the group, only `LITELLM_TRUSTED_USERS` get it. Never add the group to a model that is billed by use.
 6. If the default model goes away, change `DEFAULT_LITELLM_MODEL` in `packages/shared/contracts/src/edge.ts`.
 7. Run `litellm-status.sh` again; it must exit 0. The edge caches model lists for 5 minutes.

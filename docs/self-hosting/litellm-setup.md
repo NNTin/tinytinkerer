@@ -160,14 +160,17 @@ Configuration lives in these Worker values:
   each generated user key.
 - `LITELLM_USER_TPM_LIMIT` (var, default `100000`) — token-per-minute limit for
   each generated user key.
-- `LITELLM_USER_MODELS` (var, optional) — comma-separated LiteLLM model aliases
-  assigned to generated user keys. Empty means all configured models.
+- `LITELLM_USER_MODELS` (var, optional) — comma-separated LiteLLM model aliases or
+  access groups assigned to generated keys. Empty means all configured models. With an
+  access group (`model_info.access_groups` in LiteLLM's `config.yaml`), new models of the
+  group appear without a change here.
 
-**Trusted users (optional):** higher limits for some signed-in users, for example yourself.
+**Trusted users (optional):** higher limits and other models for some signed-in users, for example yourself.
 
 - `LITELLM_TRUSTED_USERS` (var) — comma-separated GitHub numeric ids (`gh api users/<login> --jq .id`).
 - `LITELLM_TRUSTED_MAX_BUDGET_USD`, `LITELLM_TRUSTED_BUDGET_DURATION`, `LITELLM_TRUSTED_RPM_LIMIT`,
   `LITELLM_TRUSTED_TPM_LIMIT` (vars) — their limits. Each one that is unset uses the per-user value.
+- `LITELLM_TRUSTED_MODELS` (var) — their models, like `LITELLM_USER_MODELS`. `all-proxy-models` means every model.
 
 Budgets only work for models that LiteLLM has a price for. It counts subscription models such as
 `chatgpt/*` as free: set `model_info.base_model` to the same model without the prefix.
@@ -177,12 +180,12 @@ Budgets only work for models that LiteLLM has a price for. It counts subscriptio
 - `LITELLM_ANONYMOUS_MAX_BUDGET_USD` (var, default `0.10`) — shared budget for all
   anonymous users (per budget period). This is a single shared bucket, not per-user.
 - `LITELLM_ANONYMOUS_BUDGET_DURATION` (var, default `30d`) — budget reset duration.
-- `LITELLM_ANONYMOUS_RPM_LIMIT` (var, default `3`) — shared request-per-minute limit
+- `LITELLM_ANONYMOUS_RPM_LIMIT` (var, default `6`) — shared request-per-minute limit
   for all anonymous users. This is a single shared limit, not per-user.
 - `LITELLM_ANONYMOUS_TPM_LIMIT` (var, default `20000`) — shared token-per-minute limit
   for all anonymous users. This is a single shared limit, not per-user.
 
-Anonymous users use the same model list as authenticated users
+Anonymous users use the same model list as authenticated users who are not trusted
 (`LITELLM_USER_MODELS` or all models if empty).
 
 **Optional access controls:**
@@ -471,7 +474,7 @@ LITELLM_USER_TPM_LIMIT=100000
 # Shared across all unauthenticated users
 LITELLM_ANONYMOUS_MAX_BUDGET_USD=0.10
 LITELLM_ANONYMOUS_BUDGET_DURATION=30d
-LITELLM_ANONYMOUS_RPM_LIMIT=3
+LITELLM_ANONYMOUS_RPM_LIMIT=6
 LITELLM_ANONYMOUS_TPM_LIMIT=20000
 
 # Optional: scope generated keys to specific models (applies to both user and anonymous)
@@ -568,6 +571,6 @@ minutes of staleness in the browser.
 | `429` rate limit in app                                                        | User or anonymous key hit their RPM/TPM limit, or upstream provider rate-limited                                           | Check the key's spend/usage in LiteLLM dashboard (look for `tinytinkerer-...-github-<id>` for user keys, `tinytinkerer-...-anonymous` for anonymous). Adjust limits if needed: `LITELLM_USER_RPM_LIMIT` / `LITELLM_USER_TPM_LIMIT` for users, `LITELLM_ANONYMOUS_RPM_LIMIT` / `LITELLM_ANONYMOUS_TPM_LIMIT` for anonymous |
 | Anonymous user sees "LiteLLM user key provisioning is temporarily unavailable" | Anonymous key provisioning failed; same root causes as per-user key failures                                               | Test the management key manually; verify routes `/v2/key/info`, `/key/generate`, `/key/update` are exposed; check LiteLLM logs for the "anonymous" key                                                                                                                                                                    |
 | Unauthenticated user can't access models                                       | Anonymous key not created, or `LITELLM_ANONYMOUS_*` vars misconfigured                                                     | Verify `LITELLM_ANONYMOUS_MAX_BUDGET_USD`, `LITELLM_ANONYMOUS_RPM_LIMIT`, `LITELLM_ANONYMOUS_TPM_LIMIT` are set; check LiteLLM dashboard for key `tinytinkerer-<hash>-anonymous`                                                                                                                                          |
-| Models missing from picker                                                     | `LITELLM_USER_MODELS` out of sync, proxy not restarted, or edge cache stale                                                | Restart LiteLLM, wait 5 minutes for edge cache to expire, or manually refresh in Settings. Note: same model list applies to both authenticated users and anonymous users                                                                                                                                                  |
+| Models missing from picker                                                     | `LITELLM_USER_MODELS` out of sync, proxy not restarted, or edge cache stale                                                | Restart LiteLLM, wait 5 minutes for edge cache to expire, or manually refresh in Settings. Note: `LITELLM_TRUSTED_USERS` can have a different list (`LITELLM_TRUSTED_MODELS`)                                                                                                                                             |
 | User key doesn't exist after sign-in                                           | Management key lacks permission, key-management endpoints unreachable, or derivation secret changed                        | Check management key logs in LiteLLM; verify routes are exposed in Traefik/reverse-proxy; do not rotate `LITELLM_USER_KEY_SECRET` without clearing browser cache                                                                                                                                                          |
 | Budget exceeded (`402` or similar)                                             | User hit their `LITELLM_USER_MAX_BUDGET_USD` cap for the period, or anonymous users hit `LITELLM_ANONYMOUS_MAX_BUDGET_USD` | Check key spend in LiteLLM dashboard; wait for budget reset (duration: `LITELLM_USER_BUDGET_DURATION` or `LITELLM_ANONYMOUS_BUDGET_DURATION`, default `30d`) or increase the budget limit                                                                                                                                 |
